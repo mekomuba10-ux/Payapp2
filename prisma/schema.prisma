@@ -1,0 +1,94 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum RiskProfile {
+  CONSERVATIVE
+  BALANCED
+  AGGRESSIVE
+}
+
+enum BetStatus {
+  PENDING
+  WON
+  LOST
+  VOID
+  CASHOUT
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  createdAt    DateTime      @default(now())
+  profile      Profile?
+  sessionPlans SessionPlan[]
+  slips        Slip[]
+}
+
+model Profile {
+  userId             String      @id
+  bankroll           Float
+  riskProfile        RiskProfile @default(BALANCED)
+  unitPercent        Float
+  maxUnits           Int
+  dailyLimit         Float?
+  responsibleMode    Boolean     @default(true)
+  cooldownReminders  Boolean     @default(true)
+  user               User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SessionPlan {
+  id           String   @id @default(cuid())
+  userId       String
+  date         DateTime
+  plannedSpend Float
+  safeAmount   Float
+  mediumAmount Float
+  funAmount    Float
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slips        Slip[]
+}
+
+model Slip {
+  id            String      @id @default(cuid())
+  userId        String
+  sessionPlanId String?
+  title         String?
+  stake         Float
+  book          String
+  createdAt     DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionPlan   SessionPlan? @relation(fields: [sessionPlanId], references: [id], onDelete: SetNull)
+  legs          SlipLeg[]
+  result        BetResult?
+}
+
+model SlipLeg {
+  id           String   @id @default(cuid())
+  slipId       String
+  sport        String
+  game         String
+  marketType   String
+  pick         String
+  oddsAmerican Int?
+  oddsDecimal  Float
+  impliedProb  Float
+  notes        String?
+  createdAt    DateTime @default(now())
+  slip         Slip     @relation(fields: [slipId], references: [id], onDelete: Cascade)
+}
+
+model BetResult {
+  id           String    @id @default(cuid())
+  slipId        String    @unique
+  status        BetStatus
+  returnAmount  Float
+  settledAt     DateTime?
+  slip          Slip      @relation(fields: [slipId], references: [id], onDelete: Cascade)
+}
